@@ -99,6 +99,7 @@ staticcheck         = "go:honnef.co/go/tools/cmd/staticcheck"
 
 # --- http ---
 grok                = "http:grok"
+herdr-core          = "http:herdr-core"
 
 # --- npm ---
 pi                  = "npm:@earendil-works/pi-coding-agent"
@@ -171,6 +172,9 @@ grpcurl              = { version = "latest", exe = "grpcurl" }
 hanoi-cli            = "latest"
 hcloud-upload-image  = "latest"
 helm                 = "latest"
+herdr = "latest"
+# herdr-core (`hc`): headless core of herdr; no GitHub release files, vendor release server only. The archive holds `herdr-core`; it is installed as `hc`.
+herdr-core           = { version = "latest", url = "https://releases.herdr.dev/core/{{ version }}/herdr-core-linux-x86_64.tar.gz", version_list_url = "https://releases.herdr.dev/core/latest.json", version_json_path = ".version", rename_exe = "hc" }
 hetznercloud         = { version = "latest", exe = "hcloud" }
 hubble               = { version = "latest", filter_bins = "hubble" }
 hugo                 = "latest"
@@ -243,7 +247,7 @@ staticcheck          = "latest"
 stern                = "latest"
 superfile            = { version = "latest", exe = "spf" }
 swayr                = "latest" # swayr + swayrd: sway MRU window switcher ($mod+Shift+q trial)
-tagteam              = "latest"
+tagteam              = "v20261130.1234.0"
 talhelper            = "latest"
 talosctl             = { version = "latest", exe = "talosctl" }
 tanzu-cli            = "latest"

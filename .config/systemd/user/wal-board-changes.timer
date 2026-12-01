@@ -1,0 +1,10 @@
+[Unit]
+Description=Collect the review measures for the status page every 30 minutes
+
+[Timer]
+OnCalendar=*:07/30
+Persistent=true
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target

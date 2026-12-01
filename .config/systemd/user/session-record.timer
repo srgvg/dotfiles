@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh the session record every 2 minutes (the status page reads it, never refreshes it)
+
+[Timer]
+OnCalendar=*:0/2
+Persistent=true
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target

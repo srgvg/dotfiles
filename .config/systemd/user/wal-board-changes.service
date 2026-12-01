@@ -1,0 +1,10 @@
+[Unit]
+Description=Collect the recent PRs and MRs with their review measures (~/.cache/wal-board/changes.json)
+
+[Service]
+Type=oneshot
+# As wal-board.service: a timer loads no profile, and gh and glab resolve to the mise shims.
+Environment=PATH=%h/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/python3 -I -B %h/binc/wal-board changes
+Nice=19
+TimeoutStartSec=600

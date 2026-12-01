@@ -1,0 +1,13 @@
+[Unit]
+Description=Serve the wal-board status page live on http://localhost:8471 (pushes changes, no reload)
+
+[Service]
+Type=simple
+# A user service loads no profile: PATH is set here, as in wal-board.service. gh and glab resolve to the mise shims.
+Environment=PATH=%h/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/python3 -I -B %h/binc/wal-board-live serve
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

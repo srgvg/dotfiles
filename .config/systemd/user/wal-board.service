@@ -1,0 +1,10 @@
+[Unit]
+Description=Render the wal-board status page (~/.local/share/wal-board/index.html)
+
+[Service]
+Type=oneshot
+# A timer loads no profile: PATH is set here. gh and glab resolve to the mise shims.
+Environment=PATH=%h/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/python3 -I -B %h/binc/wal-board render
+Nice=19
+TimeoutStartSec=240

@@ -1,0 +1,10 @@
+[Unit]
+Description=Render the wal-board status page every 30 seconds (forge reads stay cached for 5 minutes)
+
+[Timer]
+OnCalendar=*:*:0/30
+Persistent=true
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

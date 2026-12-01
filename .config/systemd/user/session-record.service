@@ -1,0 +1,8 @@
+[Unit]
+Description=Refresh the session record (~/.local/state/session-record/record.json)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I -B %h/binc/session-record refresh
+Nice=19
+TimeoutStartSec=600

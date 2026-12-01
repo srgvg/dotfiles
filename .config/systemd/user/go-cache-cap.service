@@ -1,0 +1,9 @@
+[Unit]
+Description=Trim shared Go build caches under ~/vibes/scratch to their size cap
+Documentation=file:%h/etc/docs/memory-oom.md
+
+[Service]
+Type=oneshot
+ExecStart=%h/binc/go-cache-cap
+Nice=19
+IOSchedulingClass=idle
