@@ -124,7 +124,7 @@ awscli               = "latest"
 azure-cli            = { version = "latest", uvx_args = "--prerelease=allow" }
 b4n                  = "latest"
 bat                  = "latest"
-bitwarden            = "latest"
+"github:bitwarden/clients" = { version = "latest", version_prefix = "cli-v", asset_pattern = "bw-oss-linux-*.zip" }  # aqua `bitwarden` asset names broke at 2026.11.0 (bw-linux -> bw-oss-linux)
 bun                  = "latest"
 chief                = "latest"
 cilium-cli           = { version = "latest", exe = "cilium" }
