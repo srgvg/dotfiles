@@ -1,0 +1,11 @@
+[Unit]
+Description=Publish the decision queues to Dropshelf and pick up Serge's comments (ginsys/opsmaster#2001)
+Documentation=file://%h/etc/docs/dropshelf-sync.md
+
+[Service]
+Type=oneshot
+# A timer loads no profile: PATH is set here. The job calls only decision-queue and wal-board beside it.
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/python3 -B %h/binc/dropshelf-sync
+Nice=19
+TimeoutStartSec=300

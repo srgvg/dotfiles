@@ -1,0 +1,10 @@
+[Unit]
+Description=Run dropshelf-sync every 2 minutes (ginsys/opsmaster#2001)
+
+[Timer]
+OnCalendar=*:0/2
+Persistent=true
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target

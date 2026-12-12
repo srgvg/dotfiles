@@ -1,0 +1,121 @@
+#!/usr/bin/env bash
+
+# c-basic-offset: 4; tab-width: 4; indent-tabs-mode: t
+# vi: set shiftwidth=4 tabstop=4 expandtab:
+# :indentSize=4:tabSize=4:noTabs=false:
+
+# Two volume profiles for the default sink: "music" and "talk".
+# Leaving a profile saves the sink's current volume as that profile's level;
+# entering one applies its saved level. So the volume keys tune whichever
+# profile is active, and the next switch remembers it. Levels are per sink.
+#
+#   audio-profile [toggle]      switch to the other profile
+#   audio-profile music|talk    switch to that profile (no-op if already there)
+#   audio-profile get           print the active profile
+#   audio-profile watch         stay running: talk while an app records from a
+#                               microphone, back to the previous profile after
+#                               (run by audio-profile-watch.service)
+#
+# Doc: ~/etc/docs/audio-outputs.md §9
+
+set -o nounset
+set -o errexit
+set -o pipefail
+
+# shellcheck disable=SC1090
+source "$HOME/bin/common.bash"
+
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/audio-profile"
+CALL_END_GRACE_S=3
+mkdir -p "$STATE_DIR"
+
+function current_profile() {
+    cat "$STATE_DIR/current" 2>/dev/null || echo music
+}
+
+function other_profile() {
+    if [ "$(current_profile)" = "talk" ]; then echo music; else echo talk; fi
+}
+
+# switch_to PROFILE [REASON]
+# A subshell, so the lock on fd 9 is released on return: the long-running
+# watcher would otherwise hold it forever and block the key.
+function switch_to() (
+    local target="$1" reason="${2:-}" from sink level body
+    exec 9>"$STATE_DIR/lock"
+    flock 9
+    from="$(current_profile)"
+    [ "$from" != "$target" ] || return 0
+    sink="$(pa-default short)"
+    [ -n "$sink" ] || errexit "audio-profile: no default sink"
+
+    ponymix get-volume >"$STATE_DIR/$sink.$from"
+    if [ -s "$STATE_DIR/$sink.$target" ]; then
+        level="$(cat "$STATE_DIR/$sink.$target")"
+        ponymix set-volume "$level" >/dev/null
+        body="volume ${level}%"
+    else
+        body="no level saved yet for this output: set it with the volume keys"
+    fi
+    echo "$target" >"$STATE_DIR/current"
+    [ -z "$reason" ] || body="$reason, $body"
+    notify_desktop low "Audio profile: $target" "$body" audio-volume-medium audio-profile
+)
+
+# True when any app records from a real input (not from a sink monitor, and not
+# a level meter such as pwvucontrol's "Peak detect").
+function mic_in_use() {
+    /usr/bin/jq -n -e \
+        --argjson sources "$(pactl -f json list sources)" \
+        --argjson outputs "$(pactl -f json list source-outputs)" '
+        [$sources[] | select(.monitor_source == "") | .index] as $mics
+        | any($outputs[]; .properties["stream.monitor"] != "true"
+                          and (.source as $s | $mics | index($s)) != null)
+    ' >/dev/null
+}
+
+# The "call" file exists while a call holds the talk profile; it holds the
+# profile to return to.
+function sync_call_state() {
+    if mic_in_use; then
+        if [ ! -e "$STATE_DIR/call" ]; then
+            current_profile >"$STATE_DIR/call"
+            switch_to talk "call started"
+        fi
+    elif [ -e "$STATE_DIR/call" ]; then
+        local back
+        back="$(cat "$STATE_DIR/call")"
+        rm -f "$STATE_DIR/call"
+        switch_to "$back" "call ended"
+    fi
+}
+
+# One long-lived `pactl subscribe` connection; a query only on a capture
+# stream appearing or vanishing. Never poll: see audio-outputs.md §4.
+function watch_calls() {
+    sync_call_state
+    local line
+    while read -r line; do
+        case "$line" in
+            *"'new' on source-output"*)
+                sync_call_state
+                ;;
+            *"'remove' on source-output"*)
+                # an app reopening the mic (device switch) must not flap
+                sleep "$CALL_END_GRACE_S"
+                sync_call_state
+                ;;
+        esac
+    done < <(pactl subscribe)
+    # pactl exits when pipewire-pulse restarts: let systemd restart us
+    errexit "audio-profile: pactl subscribe ended"
+}
+
+action="${1:-toggle}"
+case "$action" in
+    toggle)      switch_to "$(other_profile)" ;;
+    music|talk)  switch_to "$action" ;;
+    get)         current_profile ;;
+    watch)       watch_calls ;;
+    *)           errexit "usage: audio-profile [toggle|music|talk|get|watch]" ;;
+esac

@@ -1,0 +1,15 @@
+[Unit]
+Description=Audio profile "talk" while an app records from a microphone
+Documentation=file:///home/serge/etc/docs/audio-outputs.md
+BindsTo=sway-session.target
+After=sway-session.target pipewire-pulse.service
+
+[Service]
+Type=simple
+Environment=PATH=%h/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=%h/bin/audio-profile watch
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=sway-session.target

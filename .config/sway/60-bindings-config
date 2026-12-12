@@ -373,6 +373,8 @@ bindsym --no-repeat $mod+Shift+slash	exec playerctl stop
 bindsym --no-repeat $mod+m			exec i3-playerctl-select-player
 bindsym --no-repeat $mod+Control+m	exec i3-pa-select-output
 bindsym --no-repeat $mod+Alt+m		exec pa-rotate-sinks
+# music/talk volume profile; audio-profile-watch.service also switches on calls
+bindsym --no-repeat $mod+Control+v	exec audio-profile toggle
 
 # Fn-F4  XF86AudioMicMute (laptop key); $mod+Shift+m for keyboards without it
 bindsym --no-repeat XF86AudioMicMute				exec ponymix --source toggle
