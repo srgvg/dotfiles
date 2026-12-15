@@ -1,0 +1,17 @@
+[Unit]
+Description=Talk drop: Serge's form messages to the leads and their answers back (ginsys/opsmaster#2001)
+Documentation=file://%h/etc/docs/drop-talk.md
+
+[Service]
+Type=simple
+# A user unit loads no profile: PATH is set here. The program calls hcp, glead, decision-queue and wal-board-live in ~/binc.
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/python3 -B %h/binc/drop-talk run --interval 10
+# 1 is a failure that may pass; 2 (setup, token, script digest) and 3 (safety) wait for a person.
+Restart=on-failure
+RestartSec=60
+RestartPreventExitStatus=2 3
+Nice=10
+
+[Install]
+WantedBy=default.target
