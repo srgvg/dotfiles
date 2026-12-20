@@ -37,7 +37,6 @@ sealed-secrets      = "aqua:bitnami-labs/sealed-secrets"
 
 # --- cargo ---
 mq-run              = "cargo:mq-run"
-satty               = "cargo:satty"
 sofka               = "cargo:sofka"
 swayr               = "cargo:swayr"
 wlr-chooser         = "cargo:wlr-chooser"
@@ -67,6 +66,7 @@ nats-server         = "github:nats-io/nats-server"
 nats-top            = "github:nats-io/nats-top"
 nsc                 = "github:nats-io/nsc"
 openbao             = "github:openbao/openbao"
+satty               = "github:gabm/Satty"  # cargo build fails since 0.23.0 and leaves 280 MB per try
 sem                 = "github:Ataraxy-Labs/sem"
 snitch              = "github:karol-broda/snitch"
 tagteam             = "github:michaelrigart/tagteam"
@@ -247,7 +247,7 @@ staticcheck          = "latest"
 stern                = "latest"
 superfile            = { version = "latest", exe = "spf" }
 swayr                = "latest" # swayr + swayrd: sway MRU window switcher ($mod+Shift+q trial)
-tagteam              = "v20261130.1234.0"
+tagteam              = "v20261216.933.0"
 talhelper            = "latest"
 talosctl             = { version = "latest", exe = "talosctl" }
 tanzu-cli            = "latest"

@@ -1,0 +1,15 @@
+[Unit]
+Description=Compare what the leads wait on with the last reading, and tell a lead only what changed (srgvg/claude-dotfiles#439, step 4)
+
+[Service]
+Type=oneshot
+# As wal-board-changes.service: a timer loads no profile, and gh and glab resolve to the mise shims.
+Environment=PATH=%h/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin
+Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=%t/bus
+# Report-only: the lines go to ~/.local/state/lead-signal/would-send.log. A lead is sent its lines by naming it in
+# ~/.local/state/lead-signal/send.leads (one name per line); this unit does not change.
+ExecStart=/usr/bin/python3 -I -B %h/binc/lead-signal
+# Exit 1 means one reading failed and the rest ran; the reason is in the journal, and the unit is not failed for it.
+SuccessExitStatus=1
+Nice=19
+TimeoutStartSec=300
