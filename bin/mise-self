@@ -638,11 +638,21 @@ test -z "${MISE_GUARD_FIXTURE-}"
         env = self.clean_env()
         env["PATH"] = str(self.data / "shims") + ":" + env["PATH"]
         # No self-update, plugin update, backend switch or lock-format migration here.
-        for args in (["install", "--yes"], ["upgrade", "--yes", "--jobs", "8"],
-                     ["lock", "--global", "--yes"], ["reshim"], ["doctor"]):
-            print("mise " + " ".join(args), flush=True)
-            print(self.run([self.binary, *args], env=env, timeout=3600), end="")
-        print(self.run([self.home / "bin/mise-prune-keep", "--keep", "3"], env=env, timeout=300), end="")
+        failures = []
+        try:
+            for args in (["install", "--yes"], ["upgrade", "--yes", "--jobs", "8"],
+                         ["lock", "--global", "--yes"], ["reshim"], ["doctor"]):
+                print("mise " + " ".join(args), flush=True)
+                print(self.run([self.binary, *args], env=env, timeout=3600), end="")
+        except Refused as exc:
+            failures.append(str(exc))
+        # Cleanup runs even after a failed step: an upgrade that keeps failing must not fill the disk.
+        try:
+            print(self.run([self.home / "bin/mise-prune-keep", "--keep", "3"], env=env, timeout=900), end="")
+        except Refused as exc:
+            failures.append(str(exc))
+        if failures:
+            raise Refused("\n".join(failures))
 
     def status(self, verify, projects):
         """Read-only: where installed and pinned stand, and the one command to run next."""

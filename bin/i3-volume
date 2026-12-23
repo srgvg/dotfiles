@@ -97,16 +97,16 @@ function sonos_toggle() {
     fi
 }
 
-# snap CURRENT to the adjacent multiple of 5 in the DIR ("up"/"down"),
+# snap CURRENT to the adjacent multiple of step in the DIR ("up"/"down"),
 # clamped to 0..100
 function step_multiple() {
-    local current="$1" dir="$2" step=5 target
+    local current="$1" dir="$2" step=10 target
     if [ "$dir" = "up" ]; then
-        target=$(( current / step * step + step ))
+        target=$((current / step * step + step))
     else
-        target=$(( (current + step - 1) / step * step - step ))
+        target=$(((current + step - 1) / step * step - step))
     fi
-    [ "$target" -lt 0 ]   && target=0
+    [ "$target" -lt 0 ] && target=0
     [ "$target" -gt 100 ] && target=100
     echo "$target"
 }
@@ -134,7 +134,7 @@ function volume() {
             case "${device}" in
                 sonos)
                     _target="$(step_multiple "${level1}" up)"
-                    _delta=$(( _target - level1 ))
+                    _delta=$((_target - level1))
                     if [ "$_delta" -ge 0 ]; then
                         sonos volume "+${_delta}"
                     else
@@ -151,7 +151,7 @@ function volume() {
             case "${device}" in
                 sonos)
                     _target="$(step_multiple "${level1}" down)"
-                    _delta=$(( _target - level1 ))
+                    _delta=$((_target - level1))
                     if [ "$_delta" -ge 0 ]; then
                         sonos volume "+${_delta}"
                     else

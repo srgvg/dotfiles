@@ -1,10 +1,10 @@
 [Unit]
-Description=Trim shared Go build caches every six hours
+Description=Trim shared Go build caches every 15 minutes
 Documentation=file:%h/etc/docs/memory-oom.md
 
 [Timer]
-OnCalendar=*-*-* 00/6:20
-RandomizedDelaySec=10min
+OnCalendar=*:0/15
+RandomizedDelaySec=1min
 Persistent=true
 
 [Install]

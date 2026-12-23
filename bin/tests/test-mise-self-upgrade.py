@@ -415,8 +415,9 @@ class Transaction(unittest.TestCase):
         time.sleep(.4)
         self.assertFalse(marker.exists())
 
-    def test_maintenance_stops_at_each_failed_step(self):
-        for failed_step in ("install", "upgrade", "lock", "reshim", "doctor", "prune"):
+    def test_maintenance_stops_at_each_failed_step_and_still_prunes(self):
+        steps = ("install", "upgrade", "lock", "reshim", "doctor", "prune")
+        for failed_step in steps:
             seen = []
             def run(command, seen=seen, failed_step=failed_step, **kwargs):
                 self.assertEqual(kwargs["env"]["PATH"].split(":")[0], str(self.guard.data / "shims"))
@@ -429,9 +430,21 @@ class Transaction(unittest.TestCase):
                   patch.object(self.guard, "installed", return_value="2026.5.18"),
                   patch.object(self.guard, "run", side_effect=run), self.assertRaises(mod.Refused)):
                 self.guard.maintain()
-            self.assertEqual(seen[-1], failed_step)
+            ran = list(steps[:steps.index(failed_step) + 1])
+            self.assertEqual(seen, ran if failed_step == "prune" else [*ran, "prune"])
             self.assertNotIn("self-update", seen)
             self.assertNotIn("plugins", seen)
+
+    def test_maintenance_reports_both_a_failed_step_and_a_failed_prune(self):
+        def run(command, **kwargs):
+            step = command[1] if command[0] == self.guard.binary else "prune"
+            if step in ("upgrade", "prune"):
+                raise mod.Refused(f"{step} broke")
+            return ""
+        with (patch.object(self.guard, "installed", return_value="2026.5.18"),
+              patch.object(self.guard, "run", side_effect=run),
+              self.assertRaisesRegex(mod.Refused, "(?s)upgrade broke.*prune broke")):
+            self.guard.maintain()
 
     def test_maintenance_pin_mismatch_refuses_before_commands(self):
         with patch.object(self.guard, "installed", return_value="2026.9.1"):

@@ -1,37 +1,51 @@
 #!/usr/bin/env bash
-# Keep the Go build cache (~/.cache/go-build) bounded; run hourly by
-# gocache-cap.timer. Writes exactly one line per run to the journal.
+# Keep the Go build cache (~/.cache/go-build) bounded; run every 15 minutes by
+# gocache-cap.timer. Prints exactly one line per run, which the journal records
+# (one run on 2026-12-21 exited 0 with no line recorded; cause not found).
 #
 # Go trims its own cache only of entries unused for 5 days, so on this host it
 # grows past 10 GiB. This removes cache entries last used more than 24 hours
 # ago and, while the cache's filesystem has less than 30 GiB free after that,
-# entries last used more than 2 hours ago. Go rebuilds a missing entry.
+# entries last used more than 30 minutes ago, and under the floor (20 GiB free)
+# every entry whatever its age: a busy cache holds mostly fresh entries, which the
+# 30 minute rule never reaches. Go rebuilds a missing entry.
 #
 # "Last used" is the entry's mtime, judged as Go's own trim does
 # (cmd/go/internal/cache): Go bumps it on use at most once an hour, so each
-# threshold gets that hour added. /home is mounted relatime, so atime is not a
-# usable signal.
+# threshold gets that hour added. An entry with an mtime older than 30 min + 1 h
+# was therefore last used over 30 min ago. /home is mounted relatime, so atime
+# is not a usable signal.
 #
 # Scope mirrors Go's trimSubdir: names ending in -a or -d directly inside the
 # two-hex-digit directories; a -d directory is a cached executable and goes as
 # a whole, judged by its own mtime. Never README, trim.txt, fuzz/ (fuzzing
 # corpora), a symlink or what it points to, or another filesystem. Refuses when
 # the directory is a symlink, is not this user's, or resolves elsewhere. The
-# low-disk pass is skipped while a `go` command runs, so a build cannot lose
-# an entry it selected minutes earlier.
+# low-disk pass, and the floor pass with it, is skipped while a go tool process
+# of this user holds this cache, so a build cannot lose an entry it selected
+# minutes earlier. A go tool
+# is a process whose name is in the list below; it holds this cache when its
+# GOCACHE is this cache (by name or as the same directory), empty or unset. Any
+# other process counts for nothing: the shell profile exports GOCACHE to every
+# shell on this host. A go tool whose environ cannot be read or is empty, or a
+# proc tree that cannot be read, skips the pass too.
 #
 # Exit 0: done, directory absent, or another run holds the lock.
 # Exit 1: refused, or any step failed (named in the line).
-# Test hooks: GOCACHE_CAP_DIR, GOCACHE_CAP_LOW_FREE_GIB, GOCACHE_CAP_GO_NAME
-# (the process name that counts as a running go command).
+# Test hooks: GOCACHE_CAP_DIR, GOCACHE_CAP_LOW_FREE_GIB, GOCACHE_CAP_FLOOR_GIB
+# (decimal integers of at most 9 digits, else refused; unset or empty means the default), GOCACHE_CAP_GO_NAMES
+# (space-separated go tool process names), GOCACHE_CAP_PROC (the /proc to read).
+# A floor above the low mark acts as the low mark.
 # See ~/etc/docs/memory-oom.md §7.
 set -o nounset -o pipefail
 export LC_ALL=C
 
 cache="${GOCACHE_CAP_DIR:-$HOME/.cache/go-build}"
 low_free_gib="${GOCACHE_CAP_LOW_FREE_GIB:-30}"
-go_name="${GOCACHE_CAP_GO_NAME:-go}"
-files=0 bytes=0 free="" rule="none" problems=""
+floor_gib="${GOCACHE_CAP_FLOOR_GIB:-20}"
+go_names="${GOCACHE_CAP_GO_NAMES:-go compile link vet asm cgo cover buildid golangci-lint}"
+proc="${GOCACHE_CAP_PROC:-/proc}"
+files=0 bytes=0 free="" rule="none" problems="" who=""
 
 # line <exit> <outcome>: the run's one journal line, then exit.
 line() {
@@ -43,6 +57,13 @@ line() {
 	exit "$1"
 }
 problem() { problems="${problems:+$problems, }$*"; }
+
+# The thresholds go into arithmetic: decimal integers only, read as base 10 (a leading zero is not octal).
+re='^[0-9]{1,9}$'
+[[ $low_free_gib =~ $re && $floor_gib =~ $re ]] ||
+	line 1 "refused: GOCACHE_CAP_LOW_FREE_GIB and GOCACHE_CAP_FLOOR_GIB must be decimal integers of at most 9 digits"
+low_free_gib=$((10#$low_free_gib))
+floor_gib=$((10#$floor_gib))
 
 if [ ! -e "$cache" ] && [ ! -L "$cache" ]; then
 	line 0 "absent: $cache"
@@ -65,20 +86,22 @@ esac
 sum() { awk '{ n++; b += $1 } END { printf "%d %.0f\n", n, b }'; }
 add() { local n b; read -r n b <<<"$1"; files=$((files + n)) bytes=$((bytes + b)); }
 
-# prune <minutes>: remove entries whose mtime is older than <minutes>.
+# prune <minutes|all>: remove entries whose mtime is older than <minutes>, or
+# every entry for `all`.
 # -printf comes before -delete: find may not have stat'ed a file until %s asks,
 # and after the unlink it no longer can. A deletion that then fails makes find
 # exit non-zero, so the run is reported FAILED rather than miscounted silently.
 prune() {
-	local out d dirs_pid
-	local -a dirs=()
+	local out d dirs_pid what=">$1 min"
+	local -a dirs=() age=()
+	if [ "$1" = all ]; then what="any age"; else age=(-mmin "+$1"); fi
 	out=$(find . -xdev -mindepth 2 -maxdepth 2 -regextype posix-extended -regex '\./[0-9a-f]{2}/[^/]+-[ad]' \
-		-type f -mmin "+$1" -printf '%s\n' -delete 2>/dev/null | sum) || problem "find (files, >$1 min)"
+		-type f "${age[@]}" -printf '%s\n' -delete 2>/dev/null | sum) || problem "find (files, $what)"
 	add "$out"
 	mapfile -d '' -t dirs < <(find . -xdev -mindepth 2 -maxdepth 2 -regextype posix-extended \
-		-regex '\./[0-9a-f]{2}/[^/]+-d' -type d -mmin "+$1" -print0 2>/dev/null)
+		-regex '\./[0-9a-f]{2}/[^/]+-d' -type d "${age[@]}" -print0 2>/dev/null)
 	dirs_pid=$!
-	wait "$dirs_pid" || problem "find (executables, >$1 min)"
+	wait "$dirs_pid" || problem "find (executables, $what)"
 	for d in "${dirs[@]}"; do
 		# -xdev reports a mount point itself; never descend into another filesystem.
 		if [ "$(stat -c %d -- "$d" 2>/dev/null)" != "$dev" ]; then
@@ -94,22 +117,63 @@ prune() {
 free_bytes() { df -B1 --output=avail -- . 2>/dev/null | awk 'NR == 2 { print $1 }'; }
 dev=$(stat -c %d -- . 2>/dev/null) || line 1 "cannot stat $cache"
 
+# find_holder: does a go tool process of this user hold this cache? Sets $who.
+# Returns 0 for a holder, 1 for none, 2 when the scan cannot say: no readable
+# proc tree, or a go tool whose environ cannot be read or is empty (mapfile
+# succeeds on some read errors, and a process being torn down reads empty).
+# A process that exits during the scan is ignored.
+find_holder() {
+	local d pid c e v unknown=""
+	local -a vars
+	if [ ! -d "$proc" ] || [ ! -r "$proc" ]; then
+		who="proc tree $proc unavailable"
+		return 2
+	fi
+	for d in "$proc"/[0-9]*; do
+		[ -O "$d" ] || continue
+		read -r c 2>/dev/null <"$d/comm" || continue
+		case " $go_names " in *" $c "*) ;; *) continue ;; esac
+		pid=${d##*/}
+		if ! mapfile -d '' -t vars 2>/dev/null <"$d/environ" || [ "${#vars[@]}" = 0 ]; then
+			read -r c 2>/dev/null <"$d/comm" || continue
+			unknown=${unknown:-"go process $pid ($c) environ unreadable"}
+			continue
+		fi
+		v=""
+		for e in "${vars[@]}"; do
+			case $e in GOCACHE=*) v=${e#GOCACHE=} ;; esac
+		done
+		# -ef: the same directory under another spelling (trailing slash, symlink) holds it too.
+		if [ -z "$v" ] || [ "$v" -ef "$cache" ]; then
+			who="go process $pid ($c)"
+			return 0
+		fi
+	done
+	[ -z "$unknown" ] && return 1
+	who=$unknown
+	return 2
+}
+
 prune $((24 * 60 + 60))
 rule=">24h"
 free=$(free_bytes)
 if [ -z "$free" ]; then
 	problem "df"
 elif [ "$free" -lt $((low_free_gib * 1024 * 1024 * 1024)) ]; then
-	pgrep -u "$(id -u)" -x -- "$go_name" >/dev/null 2>&1
+	find_holder
 	case $? in
 	1)
-		prune $((2 * 60 + 60))
-		rule=">24h, then >2h (under $low_free_gib GiB free)"
+		if [ "$free" -lt $((floor_gib * 1024 * 1024 * 1024)) ]; then
+			prune all
+			rule=">24h, then all (under $floor_gib GiB free)"
+		else
+			prune $((30 + 60))
+			rule=">24h, then >30m (under $low_free_gib GiB free)"
+		fi
 		free=$(free_bytes)
 		[ -n "$free" ] || problem "df"
 		;;
-	0) rule=">24h; >2h pass skipped while go runs (under $low_free_gib GiB free)" ;;
-	*) problem "pgrep" ;;
+	*) rule=">24h; >30m pass skipped: $who (under $low_free_gib GiB free)" ;;
 	esac
 fi
 [ -z "$problems" ] || line 1 "done with errors"
