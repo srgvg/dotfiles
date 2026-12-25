@@ -1,0 +1,10 @@
+[Unit]
+Description=quota-steer: advice on this week's quota (srgvg/claude-dotfiles#439)
+
+[Service]
+Type=oneshot
+Environment=PATH=%h/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/python3 -I -B %h/binc/quota-steer
+Nice=19
+MemoryMax=300M
+TimeoutStartSec=120

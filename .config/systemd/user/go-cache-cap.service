@@ -4,6 +4,8 @@ Documentation=file:%h/etc/docs/memory-oom.md
 
 [Service]
 Type=oneshot
+# Empty the idle caches before /home reaches the 20000 MiB that a test suite needs (2026-12-24)
+Environment=GO_CACHE_CAP_FLOOR_GIB=23
 ExecStart=%h/binc/go-cache-cap
 Nice=19
 IOSchedulingClass=idle

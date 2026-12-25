@@ -1,0 +1,8 @@
+[Unit]
+Description=quota-steer every 30 minutes, after the usage read of wal-board-changes (*:07/30)
+
+[Timer]
+OnCalendar=*:12/30
+
+[Install]
+WantedBy=timers.target
