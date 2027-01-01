@@ -1,0 +1,15 @@
+[Unit]
+Description=Save the work state of the leads in the private repository srgvg/agent-state (srgvg/claude-dotfiles#449)
+# Only the host that runs the leads. A new host takes this over by changing this line, after the old host's last save.
+ConditionHost=goldorak
+
+[Service]
+Type=oneshot
+# As lead-signal.service: a timer loads no profile, and gh and gitleaks resolve to the mise shims.
+Environment=PATH=%h/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/python3 -I -B %h/binc/agent-state-save
+# 2: some lead kept its last good copy; the status page names it after three hours.
+SuccessExitStatus=2
+Nice=19
+MemoryMax=1G
+TimeoutStartSec=900

@@ -1,0 +1,8 @@
+[Unit]
+Description=Save the work state of the leads every hour
+
+[Timer]
+OnCalendar=*:47
+
+[Install]
+WantedBy=timers.target

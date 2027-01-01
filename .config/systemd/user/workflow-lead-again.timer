@@ -1,0 +1,9 @@
+[Unit]
+Description=Every 5 minutes, see that the workflow lead lives (no model)
+
+[Timer]
+OnCalendar=*:2/5
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

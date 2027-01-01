@@ -9,7 +9,7 @@ lockfile                     = true
 log_level                    = "error"
 # default waits for 24h old
 # manual: mise use -g github:michaelrigart/tagteam@latest --minimum-release-age 0s
-minimum_release_age_excludes = ["github:michaelrigart/tagteam"]
+minimum_release_age_excludes = ["github:michaelrigart/tagteam",  "github:go-kure/launcher"]
 paranoid                     = false
 # Trust ~/etc so its task runner (mise-tasks/etc/*) runs non-interactively, incl. cron.
 trusted_config_paths         = ["~/etc"]
@@ -59,6 +59,7 @@ keylightd           = "github:jmylchreest/keylightd"
 keylightd-tray      = "github:jmylchreest/keylightd"
 korb                = "github:BeryJu/korb"
 kubewall            = "github:kubewall/kubewall"
+kurel               = "github:go-kure/launcher"
 lfk                 = "github:janosmiko/lfk"
 lynxdb              = "github:lynxbase/lynxdb"
 nats-cli            = "github:nats-io/natscli"
@@ -204,6 +205,7 @@ kubesec              = "latest"
 kubespy              = "latest"
 kubewall             = "latest"
 kubie                = "latest"
+kurel                = { version = "latest", prerelease = true }  # go-kure/launcher has only pre-releases so far
 kustomize            = "latest"
 lfk                  = "latest"
 lynxdb               = "latest"

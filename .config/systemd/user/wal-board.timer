@@ -1,8 +1,8 @@
 [Unit]
-Description=Render the wal-board status page every 30 seconds (forge reads stay cached for 5 minutes)
+Description=Render the wal-board file page every 10 minutes (the live page renders by itself)
 
 [Timer]
-OnCalendar=*:*:0/30
+OnCalendar=*:0/10
 Persistent=true
 AccuracySec=1s
 

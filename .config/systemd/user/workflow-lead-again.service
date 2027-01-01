@@ -1,0 +1,8 @@
+[Unit]
+Description=Start the workflow lead again when its session died, once per outage (srgvg/claude-dotfiles#440)
+
+[Service]
+Type=oneshot
+# No PATH here: the lead keeps the PATH of this call, so it must be the full one of the user manager, as with restart-self.
+ExecStart=%h/binc/workflow-lead-again
+TimeoutStartSec=300
